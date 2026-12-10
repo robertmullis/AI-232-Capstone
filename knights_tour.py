@@ -4,9 +4,11 @@ import itertools
 
 BLOCKED = -1
 OPEN = 0
+random.seed(42)
 
 
 def check(board, tour_board, path):
+    """CHECK: someone hands you an answer. A few glances per square; stops at the first problem."""
     glances = 0
     n_open = 0
     for i in range(len(board)):
@@ -41,6 +43,7 @@ def check(board, tour_board, path):
 
 
 def number_path(board, path):
+    """Number the squares on the tour board with the path."""
     tour_board = copy.deepcopy(board)
     for step, (i, j) in enumerate(path):
         tour_board[i][j] = step + 1
@@ -48,11 +51,13 @@ def number_path(board, path):
 
 
 def open_cells(board):
+    """Return the squares that are not blocked out or already visited."""
     return [(i, j) for i in range(len(board)) for j in range(len(board[i]))
             if board[i][j] == OPEN]
 
 
 def solve_brute_force(board, patience):
+    """SOLVE: Try every possible ordering of paths on a board (n_open!) and CHECK each one."""
     open_squares = open_cells(board)
 
     attempts = 0
@@ -71,6 +76,7 @@ def solve_brute_force(board, patience):
 
 
 def legal_moves(curr, tour_board):
+    """Return all legitimate knight moves possible with the current board."""
     n_rows = len(tour_board)
     n_cols = len(tour_board[0])
     knight_moves = [(1,2), (1,-2), (2,1), (2,-1), (-1,2), (-1,-2), (-2,1), (-2,-1)]
@@ -88,6 +94,7 @@ def legal_moves(curr, tour_board):
 
 
 def find_tour(curr, n, tour_board, path, n_open, attempts, patience):
+    """Recursively search for possible tours using DFS with legal-only move pruning."""
     if n == n_open:
         return True, attempts
     
@@ -111,6 +118,7 @@ def find_tour(curr, n, tour_board, path, n_open, attempts, patience):
 
 
 def solve_clever(board, patience):
+    """SOLVE PRUNING: build paths only from legal moves and back up at dead ends (exponential)."""
     n_rows = len(board)
     n_cols = len(board[0])
     n_open_squares = len(open_cells(board))       
@@ -121,9 +129,8 @@ def solve_clever(board, patience):
             if board[start_row][start_col] == BLOCKED:
                 continue
 
-            tour_board = copy.deepcopy(board)
-            tour_board[start_row][start_col] = 1
             path = [(start_row, start_col)]
+            tour_board = number_path(board, path)
 
             found, attempts = find_tour((start_row, start_col), 1, tour_board, path, n_open_squares, attempts, patience)
             if found is None:
@@ -135,6 +142,7 @@ def solve_clever(board, patience):
 
 
 def parse_square(text):
+    """Turn user inputs from play() into squares. b3 --> (2,1)"""
     text = text.strip().lower()
     if len(text) < 2 or not text[0].isalpha() or not text[1:].isdigit():
         return (None, None)
@@ -144,11 +152,13 @@ def parse_square(text):
 
 
 def square_name(square):
+    """Turn squares into col/row name. (2,1) --> b3"""
     row, col = square
     return f"{chr(col + ord('a'))}{row + 1}"
 
 
 def print_board(board):
+    """Print board with blocked squares as '#', unvisited as '.', and visited as step."""
     n_rows = len(board)
     n_cols = len(board[0])
     width = max(2, len(str(n_rows * n_cols)))
@@ -171,6 +181,8 @@ def print_board(board):
 
 
 def play(board):
+    """Allow user to play legal moves on a board. Input next square until there are no more legal moves. 
+    Use CHECK as referee for final board."""
     legal_start = open_cells(board)
     if not legal_start: 
         print("No open squares")
@@ -186,9 +198,8 @@ def play(board):
         move_text = input("Starting Square: ")
         start = parse_square(move_text)
 
-    tour_board = copy.deepcopy(board)
-    tour_board[start[0]][start[1]] = 1
     path = [start]
+    tour_board = number_path(board, path)
 
     curr = start
     available = legal_moves(curr, tour_board)
@@ -218,8 +229,8 @@ def play(board):
 
 if __name__ == "__main__":
     if input("Play yourself? (y/n): ").strip().lower() == "y":
-        board = [[BLOCKED if random.random() <= .1 else OPEN for c in range(5)]
-                 for r in range(5)]
+        board = [[BLOCKED if random.random() <= .1 else OPEN for c in range(4)]
+                 for r in range(4)]
         play(board)
         raise SystemExit
 
@@ -235,7 +246,7 @@ if __name__ == "__main__":
                 answer, path, tour_board, attempts = solve_brute_force(board, patience=1_000_000)
                 if answer:
                     checker = check(board, tour_board, path)
-                    print(f"Tour Found in {attempts} Attemps!")
+                    print(f"Tour Found in {attempts} Attempts!")
                     print_board(tour_board)
                     print("Checker says:", checker[0])
                     print("Glances:", checker[1])
@@ -257,27 +268,29 @@ if __name__ == "__main__":
 
     if display == "g":
         sizes = [(2, 2), (2, 3), (3, 3), (3, 4), (4, 4), (4, 5), (5, 5), (5, 6), (6, 6)]
-        print(f"{'board':>6} {'squares':>8} {'reject':>7} {'accept':>7} "
+        print(f"{'board':>6} {'open_squares':>8} {'reject':>7} {'accept':>7} "
               f"{'brute force':>16} {'pruning':>16}")
-        for r, c in sizes:
-            board = [[BLOCKED if random.random() <= .1 else OPEN for j in range(c)]
-                        for i in range(r)]
-            _, b_path, _, b_attempts = solve_brute_force(board, patience=1_000_000)
-            found, c_path, c_board, c_attempts = solve_clever(board, patience=1_000_000)
+        for i, j in sizes:
+            board = [[BLOCKED if random.random() <= .1 else OPEN for c in range(j)]
+                        for r in range(i)]
+            _, brute_path, _, brute_attempts = solve_brute_force(board, patience=1_000_000)
+            found, clever_path, clever_board, clever_attempts = solve_clever(board, patience=1_000_000)
 
             broken = open_cells(board)
             _, reject = check(board, number_path(board, broken), broken)
 
             if found:
-                accept = check(board, c_board, c_path)[1]
-            elif c_path == "OUT OF PATIENCE":
+                accept = check(board, clever_board, clever_path)[1]
+            elif clever_path == "OUT OF PATIENCE":
                 accept = "?"
             else:
                 accept = "-"
 
-            brute = "OUT OF PATIENCE" if b_path == "OUT OF PATIENCE" else f"{b_attempts:,}"
-            clever = "OUT OF PATIENCE" if c_path == "OUT OF PATIENCE" else f"{c_attempts:,}"
-            print(f"{f'{r}x{c}':>6} {r*c:>8} {reject:>7} {accept:>7} {brute:>16} {clever:>16}",
+            brute = "OUT OF PATIENCE" if brute_path == "OUT OF PATIENCE" else f"{brute_attempts:,}"
+            clever = "OUT OF PATIENCE" if clever_path == "OUT OF PATIENCE" else f"{clever_attempts:,}"
+            
+            n_open = len(open_cells(board))
+            print(f"{f'{i}x{j}':>6} {n_open:>12} {reject:>7} {accept:>7} {brute:>16} {clever:>16}",
                   flush=True)
                         
 
