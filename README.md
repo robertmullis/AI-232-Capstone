@@ -12,8 +12,11 @@ python3 knights_tour.py
 ```
 
 1. **Play yourself? (y/n)**: `y` starts a game on a 4×4 board with some squares blocked.
+   If the board has no possible tour, the game says so and offers a re-roll. If you get
+   stuck, the game shows a tour from your starting square, or tells you none exists there.
 2. **Board Display or Growth Table? (b/g)**:
-   - `b` shows random boards (3×3 to 5×5) and runs both solvers on each.
+   - `b` first shows a 3×3 board with the middle blocked, where brute force finds a real
+     tour, then random boards (3×3 to 5×5). It runs both solvers on each.
    - `g` prints the growth table (about 30 seconds).
 
 ## The pieces
@@ -24,6 +27,8 @@ python3 knights_tour.py
 | `solve_brute_force` | **SOLVE.** Tries every ordering of the open squares (n! of them) and CHECKs each one. Stops with `OUT OF PATIENCE` when it hits the cap and never makes up an answer. |
 | `solve_clever` | **Pruning (menu item).** Builds paths only from legal knight moves and backs up at dead ends. Much faster, but still exponential. |
 | `play` | **Make it playable (menu item).** A terminal game. Type squares like `a1` or `c2`. When you run out of moves, CHECK decides whether you won. |
+| `pick_board` | Makes random 4×4 boards and uses pruning to check whether each has a tour. Offers a re-roll when it doesn't. |
+| `coach` | After a loss, shows a tour from the player's starting square, or says none exists there and suggests a square that works. |
 
 ### Board notation
 Squares are named like a chessboard: the letter is the column and the number is the row,
