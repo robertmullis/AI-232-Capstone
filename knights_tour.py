@@ -2,8 +2,8 @@ import copy
 import random
 import itertools
 
-BLOCKED = -1
-OPEN = 0
+BLOCKED = -1 # square the knight can't use
+OPEN = 0 # square not visited yet; visited squares hold their step number (1,2,3,...)
 random.seed(42)
 
 
@@ -11,6 +11,8 @@ def check(board, tour_board, path):
     """CHECK: someone hands you an answer. A few glances per square; stops at the first problem."""
     glances = 0
     n_open = 0
+
+    # Check 1: every open square must be visited, and blocked squares left alone
     for i in range(len(board)):
         for j in range(len(board[i])):
             glances += 1
@@ -21,6 +23,7 @@ def check(board, tour_board, path):
             if tour_board[i][j] == OPEN:
                 return False, glances
 
+    # Check 2: each step must be a knight move (1 and 2 squares apart)
     for i in range(len(path)-1):
         glances += 1
         row_change = abs(path[i+1][0] - path[i][0])
@@ -28,10 +31,12 @@ def check(board, tour_board, path):
         if sorted((row_change, col_change)) != [1, 2]:
             return False, glances
 
+    # Check 3: the path must cover exactly the number of open squares
     glances += 1
     if len(path) != n_open:
         return False, glances
 
+    # Check 4: each square is on the board and holds its step number 
     for step, (i, j) in enumerate(path):
         glances += 1
         if not (0 <= i < len(board) and 0 <= j < len(board[0])):
@@ -61,7 +66,9 @@ def solve_brute_force(board, patience):
     open_squares = open_cells(board)
 
     attempts = 0
+    # Every ordering of the open squares, in order: n_open! candidates
     for path in itertools.permutations(open_squares):
+        # Stop before exceeding patience
         if attempts == patience:
             return False, "OUT OF PATIENCE", [], attempts
         attempts += 1
@@ -79,6 +86,7 @@ def legal_moves(curr, tour_board):
     """Return all legitimate knight moves possible with the current board."""
     n_rows = len(tour_board)
     n_cols = len(tour_board[0])
+    # The 8 L-shaped jumps: 1 one way and 2 the other
     knight_moves = [(1,2), (1,-2), (2,1), (2,-1), (-1,2), (-1,-2), (-2,1), (-2,-1)]
 
     moves = []
@@ -95,22 +103,27 @@ def legal_moves(curr, tour_board):
 
 def find_tour(curr, n, tour_board, path, n_open, attempts, patience):
     """Recursively search for possible tours using DFS with legal-only move pruning."""
+    # Every open square visited: tour found
     if n == n_open:
         return True, attempts
-    
+
     for next_square in legal_moves(curr, tour_board):
+        # Out of patience: return None, meaning "gave up," not "no tour"
         if attempts >= patience:
             return None, attempts
         attempts += 1
 
+        # Try this move: mark the square and add it to the path
         next_i, next_j = next_square
         tour_board[next_i][next_j] = n + 1
         path.append(next_square)
 
         found, attempts = find_tour(next_square, n+1, tour_board, path, n_open, attempts, patience)
+        # Found a tour or gave up
         if found is None or found:
             return found, attempts
-        
+
+        # Dead end: undo the move and try the next one
         tour_board[next_i][next_j] = OPEN
         path.pop()
 
@@ -124,6 +137,7 @@ def solve_clever(board, patience):
     n_open_squares = len(open_cells(board))       
 
     attempts = 0
+    # Look for a possible tour starting from each open square
     for start_row in range(n_rows):
         for start_col in range(n_cols):     
             if board[start_row][start_col] == BLOCKED:
@@ -146,6 +160,8 @@ def parse_square(text):
     text = text.strip().lower()
     if len(text) < 2 or not text[0].isalpha() or not text[1:].isdigit():
         return (None, None)
+
+    # Letter is the column (a = 0), number is the row (1 = 0), so a1 is (0, 0), bottom-left
     col = ord(text[0]) - ord("a")
     row = int(text[1:]) - 1
     return (row, col)
@@ -164,6 +180,7 @@ def print_board(board):
     width = max(2, len(str(n_rows * n_cols)))
     label_width = len(str(n_rows))
 
+    # Print the top row first so row 1 ends up at the bottom to match a chessboard
     for i in reversed(range(n_rows)):
         cells = []
         for value in board[i]:
@@ -216,6 +233,7 @@ def play(board):
             next = parse_square(move_text)
 
         path.append(next)
+        # Mark the new square with its step number
         tour_board[next[0]][next[1]] = len(path)
         curr = next
         available = legal_moves(curr, tour_board)
@@ -276,9 +294,11 @@ if __name__ == "__main__":
             _, brute_path, _, brute_attempts = solve_brute_force(board, patience=1_000_000)
             found, clever_path, clever_board, clever_attempts = solve_clever(board, patience=1_000_000)
 
+            # reject: glances to turn down a broken answer (open squares in reading order)
             broken = open_cells(board)
             _, reject = check(board, number_path(board, broken), broken)
 
+            # accept: glances to approve a real tour; "?" = pruning gave up, "-" = no tour exists
             if found:
                 accept = check(board, clever_board, clever_path)[1]
             elif clever_path == "OUT OF PATIENCE":
