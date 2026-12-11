@@ -197,6 +197,57 @@ def print_board(board):
     print(" " * label_width + "   " + files)
 
 
+def random_board(n_rows, n_cols):
+    """Make a board where each square has a 1-in-10 chance of being blocked."""
+    return [[BLOCKED if random.random() <= .1 else OPEN for c in range(n_cols)]
+            for r in range(n_rows)]
+
+
+def pick_board(n_rows, n_cols):
+    """Make boards until one has a tour, or until the player chooses to play anyway."""
+    board = random_board(n_rows, n_cols)
+    while True:
+        # Pruning answers instantly on small boards: is there a tour from any square?
+        has_tour, _, _, _ = solve_clever(board, patience=1_000_000)
+        if has_tour:
+            print("This board has at least one tour. Your turn!")
+            return board
+
+        print_board(board)
+        answer = input("This board has no possible tour. Re-roll? (y/n): ")
+        if answer.strip().lower() != "y":
+            print("Playing anyway. Good luck!")
+            return board
+        board = random_board(n_rows, n_cols)
+
+
+def tour_from(board, start):
+    """Search for a tour that begins on the start square. Returns the numbered board, or None."""
+    path = [start]
+    tour_board = number_path(board, path)
+    found, _ = find_tour(start, 1, tour_board, path, len(open_cells(board)), 0, 1_000_000)
+    if found:
+        return tour_board
+    return None
+
+
+def coach(board, start):
+    """After a loss: show a tour from the player's start square, or say there is none."""
+    tour_board = tour_from(board, start)
+    if tour_board is not None:
+        print(f"Here's a tour that starts from {square_name(start)}:")
+        print_board(tour_board)
+        return
+
+    # No tour from the player's start: suggest a square that has one
+    print(f"No tour exists from {square_name(start)}.")
+    for square in open_cells(board):
+        if tour_from(board, square) is not None:
+            print(f"But one does from {square_name(square)}. Try starting there next time!")
+            return
+    print("No square on this board has a tour.")
+
+
 def play(board):
     """Allow user to play legal moves on a board. Input next square until there are no more legal moves. 
     Use CHECK as referee for final board."""
@@ -243,46 +294,52 @@ def play(board):
     ok, glances = check(board, tour_board, path)
     print(f"CHECK says: {ok} ({glances} glances)")
     print("You win!" if ok else "Loss: not every square was visited")
+    # The coach shows what could have happened from the same start
+    if not ok:
+        coach(board, start)
     return ok
 
 if __name__ == "__main__":
     if input("Play yourself? (y/n): ").strip().lower() == "y":
-        board = [[BLOCKED if random.random() <= .1 else OPEN for c in range(4)]
-                 for r in range(4)]
+        board = pick_board(4, 4)
         play(board)
         raise SystemExit
 
     display = input("Board Display or Growth Table? (b/g) ").strip().lower()
     if display == "b":
+        # First a 3x3 with the middle blocked: it has a tour, so brute force finds a real answer
+        boards = [[[OPEN, OPEN, OPEN], [OPEN, BLOCKED, OPEN], [OPEN, OPEN, OPEN]]]
         for i in range(3, 6):
             for j in range(3, 6):
-                board = [[BLOCKED if random.random() <= .1 else OPEN for c in range(j)]
-                        for r in range(i)]
-                print_board(board)
+                boards.append([[BLOCKED if random.random() <= .1 else OPEN for c in range(j)]
+                               for r in range(i)])
 
-                print("### BRUTE FORCE ###")
-                answer, path, tour_board, attempts = solve_brute_force(board, patience=1_000_000)
-                if answer:
-                    checker = check(board, tour_board, path)
-                    print(f"Tour Found in {attempts} Attempts!")
-                    print_board(tour_board)
-                    print("Checker says:", checker[0])
-                    print("Glances:", checker[1])
-                else:
-                    print(f"{path} ({attempts} attempts)")
-                print()
+        for board in boards:
+            print_board(board)
 
-                print("### PRUNING ###")
-                answer, path, tour_board, attempts = solve_clever(board, patience=1_000_000)
-                if answer:
-                    checker = check(board, tour_board, path)
-                    print(f"Tour Found in {attempts} Attempts!")
-                    print_board(tour_board)
-                    print("Checker says:", checker[0])
-                    print("Glances:", checker[1])
-                else:
-                    print(f"{path} ({attempts} attempts)")
-                print()
+            print("### BRUTE FORCE ###")
+            answer, path, tour_board, attempts = solve_brute_force(board, patience=1_000_000)
+            if answer:
+                checker = check(board, tour_board, path)
+                print(f"Tour Found in {attempts} Attempts!")
+                print_board(tour_board)
+                print("Checker says:", checker[0])
+                print("Glances:", checker[1])
+            else:
+                print(f"{path} ({attempts} attempts)")
+            print()
+
+            print("### PRUNING ###")
+            answer, path, tour_board, attempts = solve_clever(board, patience=1_000_000)
+            if answer:
+                checker = check(board, tour_board, path)
+                print(f"Tour Found in {attempts} Attempts!")
+                print_board(tour_board)
+                print("Checker says:", checker[0])
+                print("Glances:", checker[1])
+            else:
+                print(f"{path} ({attempts} attempts)")
+            print()
 
     if display == "g":
         sizes = [(2, 2), (2, 3), (3, 3), (3, 4), (4, 4), (4, 5), (5, 5), (5, 6), (6, 6)]
